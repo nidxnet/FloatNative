@@ -50,6 +50,10 @@ struct VideoPlayerTvosView: View {
     // Quality selector state
     @State private var isChangingQuality = false
 
+    // Playback speed state
+    @State private var currentPlaybackSpeed: Float = 1.0
+    private let availablePlaybackSpeeds: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0]
+
     // Transport bar items (tvOS)
     #if os(tvOS)
     @State private var customTransportBarItems: [UIMenuElement] = []
@@ -116,6 +120,25 @@ struct VideoPlayerTvosView: View {
         )
     }
 
+    // Helper to create playback speed menu
+    func createSpeedMenu() -> UIMenu {
+        let speedChildren = availablePlaybackSpeeds.map { speed in
+            let label = speed == 1.0 ? "Normal" : "\(speed)×"
+            return UIAction(
+                title: label,
+                image: currentPlaybackSpeed == speed ? UIImage(systemName: "checkmark") : nil
+            ) { _ in
+                currentPlaybackSpeed = speed
+                playerManager.setRate(speed)
+            }
+        }
+        return UIMenu(
+            title: currentPlaybackSpeed == 1.0 ? "Speed" : "Speed (\(currentPlaybackSpeed)×)",
+            image: UIImage(systemName: "gauge.with.dots.needle.67percent"),
+            children: speedChildren
+        )
+    }
+
     // Build full transport bar items with all state (after API data loaded)
     func buildFullTransportBarItems() -> [UIMenuElement] {
         // For livestreams, return empty array to hide all controls
@@ -169,13 +192,15 @@ struct VideoPlayerTvosView: View {
         }
 
         let qualityMenu: UIMenu = createQualityMenu()
+        let speedMenu: UIMenu = createSpeedMenu()
 
         let items: [UIMenuElement] = [
             likeAction,
             dislikeAction,
             descriptionAction,
             commentsAction,
-            qualityMenu
+            qualityMenu,
+            speedMenu
         ]
         return items
     }
@@ -362,6 +387,9 @@ struct VideoPlayerTvosView: View {
                 customTransportBarItems = buildFullTransportBarItems()
             }
             .onChange(of: playerManager.availableQualities) { _, newValue in
+                customTransportBarItems = buildFullTransportBarItems()
+            }
+            .onChange(of: currentPlaybackSpeed) { _, newValue in
                 customTransportBarItems = buildFullTransportBarItems()
             }
 
